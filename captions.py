@@ -65,10 +65,15 @@ def listen(audio_path):
         config=types.GenerateContentConfig(response_mime_type="application/json"),
     )
     items = json.loads(response.text)
+    if isinstance(items, dict):   # sometimes the list comes wrapped in an object
+        items = next((v for v in items.values() if isinstance(v, list)), [])
     lines = []
     for item in items:
-        start, end = float(item["start"]), float(item["end"])
-        text = str(item["text"]).strip()
+        try:
+            start, end = float(item["start"]), float(item["end"])
+            text = str(item["text"]).strip()
+        except (KeyError, ValueError, TypeError):
+            continue   # skip a badly formed line instead of losing the whole piece
         if text and end > start:
             lines.append((start, end, text))
     lines.sort()

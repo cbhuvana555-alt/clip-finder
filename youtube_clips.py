@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import yt_dlp
 from google import genai
@@ -159,9 +160,43 @@ def download_clip(link, clip, number):
     return download_part(link, max(0.0, clip["start"] - 0.3), clip["end"] + 0.3, raw)
 
 
+CHUNK = 25   # seconds. Gemini's timestamps drift on long audio, so it listens to short pieces
+
+
+def audio_length(path):
+    """Length of an audio file in seconds (read from ffmpeg's info text)."""
+    info = subprocess.run([find_ffmpeg(), "-i", path], capture_output=True, text=True).stderr
+    h, m, sec = re.search(r"Duration: (\d+):(\d+):(\d+\.?\d*)", info).groups()
+    return int(h) * 3600 + int(m) * 60 + float(sec)
+
+
 def listen_clip(raw, number):
-    """Gemini listens to the clip and returns caption lines."""
-    return listen(extract_audio(raw, f"part_{number}.mp3"))
+    """Gemini listens to the clip in 25-second pieces and returns caption lines.
+    One long recording made the timestamps drift (lines ran past the end of the clip),
+    so each piece is timed on its own and moved to the right place."""
+    audio = extract_audio(raw, f"part_{number}.mp3")
+    total = audio_length(audio)
+    starts = [t for t in range(0, int(total) + 1, CHUNK) if t < total - 0.5]
+
+    def one(t):
+        length = min(CHUNK, total - t)
+        piece = f"part_{number}_{t}.mp3"
+        subprocess.run([find_ffmpeg(), "-y", "-v", "error", "-ss", str(t), "-t", str(CHUNK),
+                        "-i", audio, "-c", "copy", piece], check=True)
+        try:
+            try:
+                lines = listen(piece)
+            except Exception:
+                lines = listen(piece)   # one more try for this piece
+        finally:
+            if os.path.exists(piece):
+                os.remove(piece)
+        # keep every line inside its piece, then move it to its place in the clip
+        return [(t + s, t + min(e, length), text) for s, e, text in lines if s < length]
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        parts = list(pool.map(one, starts))
+    return sorted(line for part in parts for line in part)
 
 
 def video_filter(ass, zoom):

@@ -21,13 +21,14 @@ Your last choices are remembered, so you don't set them again next time. Everyth
 - The video's transcript is read with `youtube-transcript-api` (Hindi and other languages work too).
 - The timestamped transcript goes to Google's **Gemini** model, which returns clips that each cover one complete topic and end on a finished sentence.
 - Only the chosen parts are downloaded with `yt-dlp`. If YouTube refuses a partial download, the full video is downloaded once and cut locally with `ffmpeg`.
-- For captions, Gemini **listens to the clip's audio** and writes each line with timings, in English letters (so Hindi or Telugu speech is written like "kaise ho aap").
+- For captions, Gemini **listens to the clip's audio in 25-second pieces** and writes each line with timings, in English letters (so Hindi or Telugu speech is written like "kaise ho aap"). Each piece is moved to its place in the clip.
 - Captions are drawn with `ffmpeg` as ASS subtitles in 5 styles. A matching live preview in the website uses WebVTT subtitles in the browser.
 - Slow work (downloads, listening, rendering) runs several clips at once.
 
 ## What I learned, and where the AI got it wrong
 - **Whisper didn't work for me.** I first tried a local speech model for captions, but it did not give me usable captions. The failed attempt is kept in `experiments/`. Letting Gemini listen to the audio worked much better.
 - **Auto-captions stop mid-sentence,** so the model sometimes ended a clip in the wrong place. Telling it to extend to the end of the sentence, and snapping clip times to real transcript lines, fixed most of this.
+- **Gemini's caption timings drifted on longer clips.** On an 88-second clip, caption lines after about a minute ran past the end of the video. I found it by reading the caption times back, and fixed it by letting Gemini listen in 25-second pieces. After the fix, the last caption ended at 88.3 s on an 88.4 s clip.
 - **"Server busy" errors (503).** Gemini sometimes refuses when it is busy. I added a retry that waits longer each time (5, 10, 20, 40 seconds), and one more try for a clip whose captions failed.
 - **Partial YouTube downloads kept failing,** so the app falls back to one full download and cuts locally. After that, every other clip is fast.
 - **The AI misunderstood my idea at first.** It built a page where you upload your own video. I corrected it: you paste a link, get options, pick, and then the clip is cut and captioned.
