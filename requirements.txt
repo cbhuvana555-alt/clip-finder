@@ -1,0 +1,5 @@
+streamlit
+google-genai
+youtube-transcript-api
+imageio-ffmpeg
+yt-dlp

@@ -1,0 +1,17 @@
+*.ass
+*.jpg
+*.m4v
+*.mp3
+*.mp4
+*.pyc
+*.srt
+*.vtt
+.env
+.streamlit/secrets.toml
+__pycache__/
+_to_delete/
+errors.log
+preview.ass
+preview.jpg
+settings.json
+venv/
